@@ -16,7 +16,7 @@ No install required, run the `.exe` and look for the tray icon.
 
 - Transparent, click-through overlay (always on top)
 - Hidden from Alt+Tab and the taskbar
-- Global hotkey toggle (default: **F2**)
+- Game-only hotkey toggle (default: **F2**) and optional auto-show
 - Customizable crosshair from the tray menu:
   - **Dot** — on/off, size, color
   - **Ring** — on/off, diameter, thickness, color
@@ -34,10 +34,10 @@ Works on any application that's not fullscreen exclusive. You must use **windowe
 
 1. Run `simplecrosshair.exe`
 2. Find the green crosshair icon in the system tray
-3. Press **F2** (or your configured hotkey) to show/hide the crosshair
-4. Right-click the tray icon to change settings
+3. Right-click the tray icon and use **Choose .exe…** to open the scrollable list of running executables. Start the game first
+4. Press **F2** (or your configured hotkey) while that game is in front to show or hide the crosshair
 
-> The crosshair is **hidden** on launch. The on/off state is not saved between sessions.
+Check **Auto-show in selected game** to show the crosshair when the game gains focus and hide it when you switch away. F2 can hide it until you return to the game. With auto-show off, you can also toggle it manually from the tray using **Enabled**. Manual visibility is not saved between sessions.
 
 ### Start with Windows
 
@@ -51,7 +51,7 @@ C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
 
 Paste that path into File Explorer's address bar, or press **Win + R**, type `shell:common startup`, and press Enter.
 
-The app will start in the tray on login. The crosshair itself still starts hidden until you press your hotkey.
+The app starts in the tray at sign-in. Auto-show controls only the crosshair and does not launch your game.
 
 ## Requirements
 

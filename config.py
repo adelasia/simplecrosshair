@@ -11,6 +11,8 @@ APP_NAME = "simplecrosshair"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "hotkey": "F2",
+    "target_exe": "",
+    "auto_show": False,
     "crosshair": {
         "dot": {
             "enabled": True,
@@ -114,6 +116,22 @@ class Config:
     @property
     def hotkey(self) -> str:
         return str(self._data["hotkey"])
+
+    @property
+    def target_exe(self) -> str:
+        return self._data["target_exe"] or ""
+
+    @property
+    def auto_show(self) -> bool:
+        return bool(self._data["auto_show"]) and bool(self.target_exe)
+
+    def set_target_exe(self, path: str) -> None:
+        self._data["target_exe"] = path
+        self.save()
+
+    def toggle_auto_show(self) -> None:
+        self._data["auto_show"] = not self.auto_show
+        self.save()
 
     @property
     def crosshair(self) -> dict[str, Any]:

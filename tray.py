@@ -6,9 +6,12 @@ from pathlib import Path
 from typing import Protocol
 
 from config import bundle_dir, config_dir
+from executable_picker import ExecutablePicker
 from menu import TrayMenu
 from win32 import (
     CMD_ABOUT,
+    CMD_AUTO_SHOW,
+    CMD_CHOOSE_EXE,
     CMD_EXIT,
     CMD_OPEN_CONFIG,
     IMAGE_ICON,
@@ -35,6 +38,8 @@ class TrayCallbacks(Protocol):
     @property
     def config(self): ...
 
+    def choose_executable(self, path: str) -> None: ...
+    def toggle_auto_show(self) -> None: ...
     def toggle_enabled(self) -> None: ...
     def refresh_overlay(self) -> None: ...
     def exit_app(self) -> None: ...
@@ -47,6 +52,7 @@ class TrayIcon:
 
     def __init__(self, callbacks: TrayCallbacks) -> None:
         self._callbacks = callbacks
+        self._picker = ExecutablePicker(callbacks.choose_executable)
         self._hwnd: c_void_p | None = None
         self._icon: c_void_p | None = None
         self._added = False
@@ -95,7 +101,11 @@ class TrayIcon:
     def _run_command(self, cmd: int) -> None:
         if self._menu_builder and self._menu_builder.handle_command(cmd):
             return
-        if cmd == CMD_OPEN_CONFIG:
+        if cmd == CMD_CHOOSE_EXE:
+            self._picker.open(self._callbacks.config.target_exe)
+        elif cmd == CMD_AUTO_SHOW:
+            self._callbacks.toggle_auto_show()
+        elif cmd == CMD_OPEN_CONFIG:
             shell32.ShellExecuteW(
                 self._hwnd,
                 "open",
@@ -154,7 +164,11 @@ class TrayIcon:
             if not self._menu_builder.should_reopen_menu(cmd):
                 break
 
+    def handle_picker_key(self, message) -> bool:
+        return self._picker.handle_key(message)
+
     def destroy(self) -> None:
+        self._picker.close()
         if self._added:
             shell32.Shell_NotifyIconW(NIM_DELETE, byref(self._notify_data()))
             self._added = False

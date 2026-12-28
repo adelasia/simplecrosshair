@@ -40,7 +40,70 @@ WM_TRAYICON = WM_USER + 1
 
 MOD_NOREPEAT = 0x4000
 
-HOTKEY_ID = 1
+WM_FOREGROUND_CHANGED = WM_USER + 2
+EVENT_SYSTEM_FOREGROUND = 3
+WINEVENT_OUTOFCONTEXT = 0
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+WINEVENTPROC = WINFUNCTYPE(None, c_void_p, c_ulong, c_void_p, c_long, c_long, c_ulong, c_ulong)
+
+user32.SetWinEventHook.argtypes = [c_ulong, c_ulong, c_void_p, WINEVENTPROC, c_ulong, c_ulong, c_ulong]
+user32.SetWinEventHook.restype = c_void_p
+user32.UnhookWinEvent.argtypes = [c_void_p]
+user32.UnhookWinEvent.restype = c_int
+user32.GetForegroundWindow.argtypes = []
+user32.GetForegroundWindow.restype = c_void_p
+user32.GetWindowThreadProcessId.argtypes = [c_void_p, ctypes.POINTER(c_ulong)]
+user32.GetWindowThreadProcessId.restype = c_ulong
+kernel32.OpenProcess.argtypes = [c_ulong, c_int, c_ulong]
+kernel32.OpenProcess.restype = c_void_p
+kernel32.QueryFullProcessImageNameW.argtypes = [c_void_p, c_ulong, c_wchar_p, ctypes.POINTER(c_ulong)]
+kernel32.QueryFullProcessImageNameW.restype = c_int
+kernel32.CloseHandle.argtypes = [c_void_p]
+kernel32.CloseHandle.restype = c_int
+
+
+psapi = ctypes.windll.psapi
+psapi.EnumProcesses.argtypes = [ctypes.POINTER(c_ulong), c_ulong, ctypes.POINTER(c_ulong)]
+psapi.EnumProcesses.restype = c_int
+
+
+def process_executable(pid: int) -> str:
+    process = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
+    if not process:
+        return ""
+    try:
+        size = c_ulong(32768)
+        path = ctypes.create_unicode_buffer(size.value)
+        if kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(size)):
+            return path.value
+        return ""
+    finally:
+        kernel32.CloseHandle(process)
+
+
+def foreground_executable() -> str:
+    hwnd = user32.GetForegroundWindow()
+    pid = c_ulong()
+    if not hwnd or not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+        return ""
+    path = process_executable(pid.value)
+    return path if hwnd == user32.GetForegroundWindow() else ""
+
+
+def running_executables() -> list[str]:
+    capacity = 256
+    while True:
+        pids = (c_ulong * capacity)()
+        size = ctypes.sizeof(pids)
+        used = c_ulong()
+        if not psapi.EnumProcesses(pids, size, ctypes.byref(used)):
+            return []
+        if used.value < size:
+            break
+        capacity *= 2
+    return [path for pid in pids[:used.value // ctypes.sizeof(c_ulong)]
+            if pid and (path := process_executable(pid))]
+
 
 ULW_ALPHA = 0x00000002
 AC_SRC_OVER = 0x00
@@ -237,6 +300,17 @@ user32.DestroyWindow.argtypes = [c_void_p]
 user32.ShowWindow.restype = c_bool
 user32.ShowWindow.argtypes = [c_void_p, c_int]
 
+user32.SendMessageW.argtypes = [c_void_p, c_uint, c_size_t, c_size_t]
+user32.SendMessageW.restype = ctypes.c_ssize_t
+user32.EnableWindow.argtypes = [c_void_p, c_int]
+user32.EnableWindow.restype = c_int
+user32.SetFocus.argtypes = [c_void_p]
+user32.SetFocus.restype = c_void_p
+user32.IsChild.argtypes = [c_void_p, c_void_p]
+user32.IsChild.restype = c_int
+user32.IsDialogMessageW.argtypes = [c_void_p, ctypes.POINTER(MSG)]
+user32.IsDialogMessageW.restype = c_int
+
 user32.GetMessageW.restype = c_int
 user32.GetMessageW.argtypes = [ctypes.POINTER(MSG), c_void_p, c_uint, c_uint]
 
@@ -415,6 +489,9 @@ CMD_TOGGLE_ENABLED = 1001
 CMD_OPEN_CONFIG = 1002
 CMD_ABOUT = 1003
 CMD_EXIT = 1004
+CMD_CHOOSE_EXE = 1005
+CMD_AUTO_SHOW = 1006
+MF_GRAYED = 0x00000001
 
 TRAY_CLICK_MESSAGES = {0x0201, 0x0202, 0x0204, 0x0205, 0x0206, 0x007B}
 

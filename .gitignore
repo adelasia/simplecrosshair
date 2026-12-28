@@ -9,6 +9,11 @@ build/
 dist/
 *.spec
 
+gamebar/.vs/
+gamebar/bin/
+gamebar/obj/
+gamebar/AppPackages/
+
 *.egg-info/
 .venv/
 venv/

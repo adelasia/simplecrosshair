@@ -3,14 +3,18 @@ from __future__ import annotations
 import ctypes
 from collections.abc import Callable
 from ctypes import byref, c_size_t, c_void_p
+from pathlib import Path
 from typing import Protocol
 
 from config import COLOR_PRESETS, Config
 from win32 import (
     CMD_ABOUT,
+    CMD_AUTO_SHOW,
+    CMD_CHOOSE_EXE,
     CMD_EXIT,
     CMD_OPEN_CONFIG,
     MF_CHECKED,
+    MF_GRAYED,
     MF_POPUP,
     MF_SEPARATOR,
     MF_STRING,
@@ -33,7 +37,7 @@ class TrayMenu:
         self._next_id = 3000
         self.handlers: dict[int, Callable[[], None]] = {}
         self._check_items: list[tuple[int, int, Callable[[], bool]]] = []
-        self._enabled_cmd_id: int | None = None
+        self._no_reopen: set[int] = set()
 
     def _cmd(self, handler: Callable[[], None]) -> int:
         cmd_id = self._next_id
@@ -255,15 +259,27 @@ class TrayMenu:
     def build(self) -> c_void_p:
         self.handlers.clear()
         self._check_items.clear()
-        self._enabled_cmd_id = None
+        self._no_reopen.clear()
         self._next_id = 3000
 
         menu = user32.CreatePopupMenu()
         enabled_cmd = self._cmd(self._callbacks.toggle_enabled)
-        self._enabled_cmd_id = enabled_cmd
+        self._no_reopen.add(enabled_cmd)
         enabled_flags = MF_STRING | (MF_CHECKED if self._config.enabled else 0)
+        if self._config.auto_show:
+            enabled_flags |= MF_GRAYED
         user32.AppendMenuW(menu, enabled_flags, enabled_cmd, "Enabled")
         self._track_check(menu, enabled_cmd, lambda: self._config.enabled)
+
+        target = self._config.target_exe
+        label = "Choose .exe…"
+        if target:
+            label += f" ({Path(target).name.replace('&', '&&')})"
+        user32.AppendMenuW(menu, MF_STRING, CMD_CHOOSE_EXE, label)
+        auto_flags = MF_STRING | (MF_CHECKED if self._config.auto_show else 0)
+        if not target:
+            auto_flags |= MF_GRAYED
+        user32.AppendMenuW(menu, auto_flags, CMD_AUTO_SHOW, "Auto-show in selected game")
 
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
 
@@ -284,4 +300,4 @@ class TrayMenu:
         return False
 
     def should_reopen_menu(self, cmd: int) -> bool:
-        return cmd in self.handlers and cmd != self._enabled_cmd_id
+        return cmd in self.handlers and cmd not in self._no_reopen
